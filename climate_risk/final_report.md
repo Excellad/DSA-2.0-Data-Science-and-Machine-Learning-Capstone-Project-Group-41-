@@ -18,13 +18,14 @@ The goal is to predict if a death record is **climate sensitive** (1) or not (0)
 | EDA | Checked how each column relates to the target, split the target by time and age group, checked for interactions, ran simple tests | 03 |
 | Feature engineering | Made date features, age groups, weather features and time period features. Changed categories to numbers. | 04 |
 | Modeling | Trained 5 models, compared them with two baselines and cross-validation, and tested which feature groups help | 05 |
-| Evaluation | Tuned the best 3 models, picked the final one, compared it with the age rule, studied its mistakes and important features, and tested it on new places and later years | 06 |
+| Evaluation | Tuned Gradient Boosting (the model chosen in notebook 05), compared it with the age rule, studied its mistakes and important features, and tested it on new places and later years | 06 |
+| Saving | Trained the final model again on all records and saved it with a small info file | 06 |
 
 Main decisions:
 - I kept the outliers because they are real weather values and real ages.
 - I did the scaling inside a pipeline, after the split, so no information leaks from validation into training.
 - I used ROC-AUC and F1 as the main scores because the classes are not equal, and I compared every model with two simple baselines.
-- I tuned with cross-validation on the training set only and chose the final model that way, so the validation set stayed a fair test.
+- I chose Gradient Boosting from the model comparison (best recall, F1 and ROC-AUC on the validation set), then tuned it with cross-validation on the training set only, so the validation set was not used for tuning.
 - I added time period features after the EDA showed that the target changed around 2018. These are made only from the date and the age.
 
 ## 4. Results
@@ -40,7 +41,7 @@ Models before tuning (validation set):
 | Random Forest | 0.729 | 0.796 | 0.812 |
 | KNN | 0.714 | 0.789 | 0.764 |
 
-**Final model: tuned Gradient Boosting.** It had the highest cross-validation ROC-AUC (0.818), but Random Forest (0.816) and Logistic Regression (0.815) were practically tied with it.
+**Final model: tuned Gradient Boosting.** Among the five models it had the best recall, F1 and ROC-AUC on the validation set, and it tied for the best accuracy. Logistic Regression was almost as good and simpler, so the choice is close. My priority was to find as many climate sensitive deaths as possible. Because I chose the model by looking at validation scores, this model's validation scores are slightly optimistic.
 
 | Final model vs baselines (validation set) | Accuracy | Precision | Recall | F1 | ROC-AUC |
 |---|---|---|---|---|---|
@@ -52,6 +53,7 @@ Models before tuning (validation set):
 - It wrongly says "climate sensitive" for 108 of the 220 deaths that were not (49%), and its precision (77%) is lower than the age rule's (84%).
 - Accuracy is only about 2 points above the age rule. The model's advantage is finding more cases, at the cost of more false alarms.
 - Training, cross-validation and validation ROC-AUC are 0.853, 0.818 and 0.840, so there is no serious overfitting.
+- All scores in this report belong to the model trained on 80% of the records. After testing, I trained the same model again on all 3,146 records and saved it as the final model. That refitted model has seen every record, so its own score cannot be measured. The two models give the same class for about 95% of the validation records.
 
 Which features help (logistic regression, validation ROC-AUC):
 
@@ -78,11 +80,11 @@ Robustness checks (final model):
 1. **Age matters most.** 92% of children aged 1 to 4 and 79% of babies under 1 are climate sensitive, against about 30% of people aged 65 and above. Shuffling age drops the model's ROC-AUC by about 0.30.
 2. **The target changed its behaviour around 2018.** For babies under 1, about 97% were climate sensitive before 2018 (620 records) and about 56% from 2018 on (492 records). The year effect in the model is mostly this change. The data does not say why it happened.
 3. **Same-day weather adds nothing here.** A model with only weather features scores about 0.52 (0.5 is a random guess), and removing weather does not change the score. The weather is also the same for every record on a date, even in different villages, and every date has its own weather values. Research on this area reports weather effects that appear weeks after the weather, so this data cannot show such an effect even if it exists.
-4. **There is no sign of a weather effect inside age groups.** Adding weather did not improve the score for children under 5, for ages 5 to 49, or for ages 50 and above.
+4. **There is no sign of a weather effect inside age groups.** Statistical tests compared the weather of the two classes inside three age bands (12 tests), and none was below 0.05. This does not prove that weather has no effect, because the weather in this data is the weather on the day of death.
 5. **The model beats the simple rule only a little on accuracy,** but it finds more of the real cases (89% against 74%).
 6. **The model is weak for adults aged 15 to 49** (about 56% correct). It is strongest for children aged 1 to 4 (about 95% correct).
 7. **The model works in new places but not for later years.** Grouped by location the scores stay the same, but when it is trained on 2007 to 2017 and tested on 2018 to 2022 the ROC-AUC falls to about 0.60.
-8. **Tuning and model choice matter little.** Gradient Boosting, Random Forest and Logistic Regression all end near 0.83 to 0.84 ROC-AUC, so the limit is in the data.
+8. **Tuning and model choice matter little.** Four of the five models scored a validation ROC-AUC of 0.81 to 0.84 (KNN was lower), and tuning moved Gradient Boosting only from 0.838 to 0.840, so the limit is in the data.
 
 ## 6. Conclusions
 The model can separate climate sensitive from non-climate-sensitive deaths better than a guess, and it finds more cases than a simple age rule. But it mostly does this using age and a change in labelling around 2018, not temperature and rainfall. With the weather data we have (one value per date for the whole area), I could not show a weather effect on the target, and I cannot say that weather has no effect. The model should not be used to predict years after 2022, because the labelling pattern may change again.
@@ -100,6 +102,7 @@ The model can separate climate sensitive from non-climate-sensitive deaths bette
 - Weather is one value per date for the whole area
 - The meaning of the target changed around 2018 and the cause is unknown
 - Scores come from one validation split of 630 records and can change a little with another split
+- The saved model was refitted on all records, so only the 80% model has measured scores
 - The test file was not used
 
 ## 9. Background reading
@@ -111,4 +114,4 @@ The model can separate climate sensitive from non-climate-sensitive deaths bette
 - Notebooks: `notebooks/01_data_cleaning.ipynb` to `06_evaluation_optimization.ipynb`
 - Charts: `reports/figures/`
 - Model scores: `reports/model_comparison.csv` and `reports/final_metrics.csv`
-- Saved model: `models/final_model.joblib`
+- Saved models: `models/final_model.joblib` (refitted on all records), `models/model_train80.joblib` (the model the scores come from) and `models/model_info.json`

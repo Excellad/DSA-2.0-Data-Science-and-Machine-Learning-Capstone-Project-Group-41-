@@ -1,0 +1,10 @@
+,value
+model,Gradient Boosting
+accuracy,0.7571
+precision,0.7717
+recall,0.8902
+f1,0.8267
+roc_auc,0.8402
+average_precision,0.9049
+train_roc_auc,0.8534
+cv_roc_auc,0.8176
