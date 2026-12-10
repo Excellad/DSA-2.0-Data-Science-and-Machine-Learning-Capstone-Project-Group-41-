@@ -76,8 +76,3 @@ Libraries needed: pandas, numpy, matplotlib, seaborn, scikit-learn, scipy, jobli
 | location | Place of death |
 | is_climate_sensitive | Target |
 | location_name, district | Added during cleaning |
-
-## Team
-| Name | Role |
-|---|---|
-| | |
